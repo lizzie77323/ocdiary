@@ -92,7 +92,7 @@ input[type=range]{width:64px}
 
 <div id="book"><div id="bar">
 <button class="t on" data-t="pn">✏️ 涂鸦</button><button class="t" data-t="er">🧽 橡皮</button><button class="t" data-t="mv">👆 选择</button><button class="t" id="addt">🔤 加文字</button>
-<span id="sws"></span><input type="range" id="sz" min="2" max="30" value="6" aria-label="粗细"><button class="t" id="clr">🗑 清页</button><button class="t" id="sbt">📒 贴纸本</button></div>
+<span id="sws"></span><input type="range" id="sz" min="2" max="30" value="6" aria-label="粗细"><button class="t" id="clr">🗑 清页</button><button class="t" id="save">💾 保存</button><button class="t" id="prevPage">‹</button><span id="pageNo">1 / 1</span><button class="t" id="nextPage">›</button><button class="t" id="newPage">＋ 新页</button><button class="t" id="sbt">📒 贴纸本</button></div>
 <div id="ctx" class="off"></div>
 <div id="wrap" class="pn"><div id="pg"><canvas id="canvas" width="900" height="1200"></canvas><div id="items"></div></div>
 <div id="sb"><button class="x" id="sbx">✕</button><div class="in"><div style="font-size:17px">贴纸本</div><div id="grid"></div><div class="nav"><button class="btn g" id="pv">‹ 上一页</button><span id="pn">1 / 3</span><button class="btn g" id="nx">下一页 ›</button></div></div></div></div></div>
@@ -116,7 +116,7 @@ $('#cancel').onclick=()=>$('#dialog').classList.remove('on');
 const wrongs=['哎呀，锁头摇了摇头~','再想想看，就快到啦','小锁说：不是这个哦','别灰心，再试一次吧'];let wn=0;
 $('#try').onclick=()=>{if(val.join('')==CODE.join('')){$('#msg').textContent='咔哒~ 解锁成功 ♡';[660,880,1100,1320].forEach((f,i)=>tone(f,i*.12,.4,.1));
 document.querySelectorAll('.win').forEach((e,i)=>e.textContent='♡');
-setTimeout(()=>{$('#dialog').classList.remove('on');$('#cover').classList.add('open');$('#book').classList.add('on')},700)}
+setTimeout(()=>{$('#dialog').classList.remove('on');$('#cover').classList.add('open');$('#book').classList.add('on');loadPage(Math.min(pageIndex,pages.length-1))},700)}
 else{$('#msg').textContent=wrongs[wn++%4];tone(200,0,.2,.1);tone(160,.15,.25,.1);const l=$('#lock');l.classList.remove('shake');void l.offsetWidth;l.classList.add('shake')}};
 /* stickers */
 const W=(x,v='0 0 64 64')=>`<svg viewBox="${v}" fill="none" stroke="#7a5a45" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${x}</svg>`;
@@ -161,7 +161,14 @@ function addSticker(svg){const el=document.createElement('div');el.className='it
 $('#addt').onclick=()=>{const el=document.createElement('div');el.className='it tx';el.contentEditable=true;el.style.fontSize='24px';el.style.color='#5a4332';el.textContent='写点什么吧';const h=document.createElement('span');h.className='hd';h.textContent='✥ 拖动';h.contentEditable=false;el.appendChild(h);drag(el,h);el.addEventListener('pointerdown',()=>{if(wrap.className!='mv')mode('mv');select(el)});place(el);el.focus();getSelection().selectAllChildren(el);getSelection().collapseToEnd()};
 pg.addEventListener('pointerdown',e=>{if(e.target==pg||e.target.id=='items'||e.target.id=='canvas'){if(wrap.className=='mv')select(null)}});
 /* draw */
-const PAL=['#e8626f','#f6d86b','#9db99a','#7fb8e6','#8b5e3c'],cv=$('#canvas'),cx=cv.getContext('2d');let col=PAL[0],drawing=0,er=0;
+const PAL=['#e8626f','#f6d86b','#9db99a','#7fb8e6','#8b5e3c','#c8a2e8','#f4b6c8'],cv=$('#canvas'),cx=cv.getContext('2d');let col=PAL[0],drawing=0,er=0;
+let pages=[{draw:'',items:[]}],pageIndex=0;const STORE='secretJournalPagesV1';
+function capture(){pages[pageIndex]={draw:cv.toDataURL(),items:[...items.children].map(el=>({html:el.innerHTML,text:el.classList.contains('tx')?el.childNodes[0]?.textContent||'':'',cls:el.className.replace(' sel',''),style:el.getAttribute('style')}))}}
+function persist(){capture();try{localStorage.setItem(STORE,JSON.stringify(pages));$('#save').textContent='✓ 已保存';setTimeout(()=>$('#save').textContent='💾 保存',1400)}catch(e){alert('保存失败，可能是浏览器空间不足');}}
+function loadPage(i){capture();pageIndex=i;const d=pages[i]||{draw:'',items:[]};cx.clearRect(0,0,cv.width,cv.height);items.innerHTML='';if(d.draw){const im=new Image();im.onload=()=>cx.drawImage(im,0,0,cv.width,cv.height);im.src=d.draw}for(const o of d.items||[]){const el=document.createElement('div');el.className=o.cls;el.setAttribute('style',o.style||'');el.innerHTML=o.html;if(el.classList.contains('tx')){el.contentEditable=true;const h=el.querySelector('.hd');if(h)h.contentEditable=false;el.childNodes[0].textContent=o.text;drag(el,h||el);el.addEventListener('pointerdown',()=>{if(wrap.className!='mv')mode('mv');select(el)})}else drag(el,el);items.appendChild(el)}select(null);$('#pageNo').textContent=(pageIndex+1)+' / '+pages.length}
+$('#save').onclick=persist;$('#prevPage').onclick=()=>pageIndex>0&&loadPage(pageIndex-1);$('#nextPage').onclick=()=>pageIndex<pages.length-1&&loadPage(pageIndex+1);$('#newPage').onclick=()=>{capture();pages.push({draw:'',items:[]});loadPage(pages.length-1)};
+try{const saved=localStorage.getItem(STORE);if(saved){const parsed=JSON.parse(saved);if(Array.isArray(parsed)&&parsed.length)pages=parsed}}catch(e){pages=[{draw:'',items:[]}]}
+
 PAL.forEach((c,i)=>{const b=document.createElement('button');b.className='sw'+(i?'':' on');b.style.background=c;b.setAttribute('aria-label','颜色'+(i+1));b.onclick=()=>{col=c;er=0;mode('pn');document.querySelectorAll('#sws .sw').forEach(x=>x.classList.remove('on'));b.classList.add('on')};$('#sws').appendChild(b)});
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const t=b.dataset.t;er=t=='er';mode(t);select(null)});
 const P=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
@@ -169,4 +176,5 @@ cv.addEventListener('pointerdown',e=>{drawing=1;cv.setPointerCapture(e.pointerId
 cv.addEventListener('pointermove',e=>{if(!drawing)return;const[x,y]=P(e);cx.lineTo(x,y);cx.stroke()});
 ['pointerup','pointercancel'].forEach(v=>cv.addEventListener(v,()=>drawing=0));
 $('#clr').onclick=()=>{if(confirm('要清空这一页的涂鸦、文字和贴纸吗？')){cx.clearRect(0,0,cv.width,cv.height);items.innerHTML='';select(null);tone(300,0,.2)}};
+addEventListener('beforeunload',()=>{try{capture();localStorage.setItem(STORE,JSON.stringify(pages))}catch(e){}});
 </script></body></html>
